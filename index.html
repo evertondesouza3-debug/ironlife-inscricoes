@@ -112,14 +112,30 @@ form.addEventListener("submit", async (event) => {
   data.dataEnvio = new Date().toISOString();
   try {
     // Apps Script recebe text/plain para evitar uma requisição CORS preflight.
-    await fetch(ENDPOINT, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(data)});
-    statusBox.style.background = "#fff4e5";
-    statusBox.style.color = "#754500";
-    statusBox.textContent = "Solicitação enviada. O recebimento ainda precisa ser confirmado pela organização.";
+    const response = await fetch(ENDPOINT, {
+      method: "POST",
+      headers: {"Content-Type": "text/plain;charset=utf-8"},
+      body: JSON.stringify(data)
+    });
+    const result = await response.json();
+
+    if (!response.ok || result.ok !== true) {
+      statusBox.style.background = "#fff0f0";
+      statusBox.style.color = "#8b1717";
+      statusBox.textContent = "Não foi possível confirmar a inscrição.";
+      return;
+    }
+
+    form.reset();
+    statusBox.style.background = "#f0f8f1";
+    statusBox.style.color = "#205c2b";
+    statusBox.textContent = result.protocolo
+      ? `Inscrição confirmada! Seu protocolo é ${result.protocolo}.`
+      : "Inscrição confirmada!";
   } catch {
     statusBox.style.background = "#fff0f0";
     statusBox.style.color = "#8b1717";
-    statusBox.textContent = "Não foi possível enviar agora. Verifique sua conexão e tente novamente.";
+    statusBox.textContent = "Não foi possível verificar o recebimento da inscrição.";
   } finally { btn.disabled = false; btn.textContent = "ENVIAR INSCRIÇÃO"; }
 });
 </script>
