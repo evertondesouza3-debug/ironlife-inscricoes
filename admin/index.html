@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Administração | Corrida da Ironlife</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a0a0a;color:#f8f8f8;font:16px system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:clamp(18px,5vw,48px) 16px 55px}
+h1{margin:0 0 24px;font-size:clamp(26px,5vw,40px);line-height:1.05}
+.panel{background:white;color:#171717;padding:clamp(14px,4vw,30px);border-radius:12px;border-top:5px solid #d71920}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+button,.button{border:0;border-radius:7px;font:inherit;font-weight:700;padding:10px 14px;background:#be131c;color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+.secondary{background:#eee;color:#222}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid #be131c;outline-offset:3px}
+table{width:100%;border-collapse:collapse;text-align:left;overflow-wrap:anywhere}
+th,td{vertical-align:middle;padding:11px 8px;border-bottom:1px solid #ddd}
+td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px solid #aaa;border-radius:5px;max-width:100%}
+#status{min-height:1.4em;margin:0 0 14px;color:#4b4b4b}
+[hidden],#printList{display:none}
+@media(max-width:500px){th,td{padding:9px 4px;font-size:13px}}
+@media print{
+ @page{margin:12mm}body{background:#fff;color:#000}main{max-width:none;padding:0}
+ #app,h1{display:none}#printList{display:block}
+ h2{margin:0 0 8px}thead{display:table-header-group}tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Inscrições da Ironlife</h1>
+  <div id="app" class="panel">
+    <p id="status" aria-live="polite">Entre com sua conta Google para administrar as inscrições.</p>
+    <a id="login" class="button" href="https://script.google.com/macros/s/AKfycbxbtBWZkq-gLYvCBs8D0vGxQULDOoHKpsQ6D0NTgwJi6j2YzGIRHtfScy8stfdvOK8Jhg/exec">Entrar com Google</a>
+    <section id="dashboard" hidden>
+      <div class="actions">
+        <button id="print" type="button">Imprimir lista dos pagos</button>
+        <button id="reload" class="secondary" type="button">Atualizar lista</button>
+        <button id="logout" class="secondary" type="button">Sair</button>
+      </div>
+      <table aria-label="Inscrições confirmadas">
+        <thead><tr><th>Nome</th><th>Cidade</th><th>Camiseta</th><th>Pagamento</th></tr></thead>
+        <tbody id="roster"></tbody>
+      </table>
+    </section>
+  </div>
+  <section id="printList">
+    <h2>Corrida da Ironlife — Camisetas dos inscritos pagos</h2>
+    <p id="totals"></p>
+    <table>
+      <thead><tr><th>Nome</th><th>Cidade</th><th>Camiseta</th><th>Pagamento</th></tr></thead>
+      <tbody id="printRows"></tbody>
+    </table>
+  </section>
+</main>
+<script>
+const endpoint = "https://script.google.com/macros/s/AKfycbzNt6T3LdE5yr8mW8qLWCPMrW6q5TYAdj9r7m9PgWMUJBiSXt2Q8Cy04CDtG7QgyyMX/exec";
+const login = document.getElementById("login");
+const dashboard = document.getElementById("dashboard");
+const roster = document.getElementById("roster");
+const printButton = document.getElementById("print");
+const reloadButton = document.getElementById("reload");
+const status = document.getElementById("status");
+const sizes = ["PP","P","M","G","GG","XG","XGG"];
+let rows = [];
+let saving = 0;
+let loading = false;
+let session = "";
+try {
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  session = fragment.get("sessao") || sessionStorage.getItem("ironlife-adm") || "";
+  history.replaceState(null, "", location.pathname + location.search);
+  if (session) sessionStorage.setItem("ironlife-adm", session);
+} catch {}
+if (new URLSearchParams(location.search).get("acesso") === "negado") {
+  status.textContent = "Esta conta Google não tem acesso ao painel.";
+}
+
+async function api(acao, args = {}) {
+  const response = await fetch(endpoint, {
+    method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify({acao, sessao:session, ...args})
+  });
+  const data = await response.json();
+  if (data.error === "sessao") {
+    sair("Sua sessão expirou ou esta conta não tem acesso. Entre com Google.");
+    throw new Error("sessao");
+  }
+  if (!response.ok || data.ok !== true) throw new Error("api");
+  return data;
+}
+
+function sair(message) {
+  session = "";
+  rows = [];
+  roster.replaceChildren();
+  document.getElementById("printRows").replaceChildren();
+  document.getElementById("totals").textContent = "";
+  try { sessionStorage.removeItem("ironlife-adm"); } catch {}
+  login.hidden = false;
+  dashboard.hidden = true;
+  status.textContent = message;
+}
+
+function cells(item) {
+  const row = document.createElement("tr");
+  for (const text of [item.nome,item.cidade,item.tamanho]) {
+    row.insertCell().textContent = text;
+  }
+  return row;
+}
+
+function updateActions() {
+  reloadButton.disabled = loading || saving > 0;
+  printButton.disabled = loading || saving > 0 || !rows.some(item => item.pago);
+}
+
+function render() {
+  roster.replaceChildren();
+  for (const item of rows) {
+    const row = cells(item);
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", "Pagamento de " + item.nome);
+    select.add(new Option("Pendente", "false"));
+    select.add(new Option("Pago", "true"));
+    select.value = String(item.pago);
+    row.insertCell().append(select);
+    select.addEventListener("change", async () => {
+      const auth = session;
+      const pago = select.value === "true";
+      select.disabled = true;
+      saving++;
+      updateActions();
+      try {
+        await api("admin_pagamento", {protocolo:item.protocolo, pago});
+        if (auth === session) {
+          item.pago = pago;
+          status.textContent = "Pagamento atualizado.";
+        }
+      } catch (err) {
+        select.value = String(item.pago);
+        if (err.message !== "sessao" && auth === session) status.textContent = "Não foi possível salvar. Atualize a lista para conferir.";
+      } finally {
+        select.disabled = false;
+        saving--;
+        updateActions();
+      }
+    });
+    roster.append(row);
+  }
+  updateActions();
+}
+
+async function load() {
+  const auth = session;
+  loading = true;
+  updateActions();
+  status.textContent = "Carregando inscrições...";
+  try {
+    const data = await api("admin_lista");
+    if (auth !== session) return;
+    rows = data.inscricoes;
+    render();
+    login.hidden = true;
+    dashboard.hidden = false;
+    status.textContent = rows.length ? `${rows.length} inscrições na lista.` : "Nenhuma inscrição confirmada.";
+  } catch (err) {
+    if (err.message !== "sessao" && auth === session) status.textContent = "Não foi possível carregar as inscrições. Tente novamente.";
+  } finally {
+    loading = false;
+    updateActions();
+  }
+}
+
+printButton.addEventListener("click", () => {
+  const paid = rows.filter(item => item.pago);
+  const order = size => sizes.includes(size) ? sizes.indexOf(size) : sizes.length;
+  paid.sort((a,b) => order(a.tamanho)-order(b.tamanho) || a.tamanho.localeCompare(b.tamanho) || a.nome.localeCompare(b.nome,"pt-BR"));
+  const totals = new Map();
+  const printRows = document.getElementById("printRows");
+  printRows.replaceChildren();
+  for (const item of paid) {
+    const row = cells(item);
+    row.insertCell().textContent = "Pago";
+    printRows.append(row);
+    totals.set(item.tamanho, (totals.get(item.tamanho) || 0) + 1);
+  }
+  document.getElementById("totals").textContent = ["Total "+paid.length, ...Array.from(totals, ([size,count])=>size+" "+count)].join(" · ");
+  window.print();
+});
+reloadButton.addEventListener("click", load);
+document.getElementById("logout").addEventListener("click", () => sair("Você saiu da área administrativa."));
+if (session) load();
+</script>
+</body>
+</html>
