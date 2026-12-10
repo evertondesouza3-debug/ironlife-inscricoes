@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#d71920">
+<title>Inscrições | Corrida da Ironlife</title>
+<style>
+:root{--red:#d71920;--ink:#171717;--muted:#686868;--line:#e7e7e7;--bg:#f4f4f4}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#111;color:#fff;padding:26px 18px 34px;text-align:center;border-bottom:5px solid var(--red)}
+.brand{font-weight:900;font-style:italic;font-size:clamp(25px,5vw,42px);letter-spacing:-1.5px}.brand span{color:var(--red)}
+.kicker{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#bbb;margin-top:5px}
+.wrap{width:min(900px,calc(100% - 28px));margin:26px auto 50px}
+.intro{text-align:center;margin:0 auto 22px}.intro h1{font-size:clamp(23px,4vw,34px);margin:0 0 8px}.intro p{color:var(--muted);margin:0}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:clamp(18px,4vw,30px);box-shadow:0 8px 28px #0000000a}
+.section-title{display:flex;align-items:center;gap:10px;margin:24px 0 14px;font-size:16px;font-weight:800;text-transform:uppercase}.section-title:first-child{margin-top:0}
+.section-title:before{content:"";width:5px;height:20px;background:var(--red);border-radius:4px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}label{font-size:13px;font-weight:700}
+input,select{width:100%;height:46px;border:1px solid #d8d8d8;border-radius:9px;padding:0 12px;font:inherit;background:#fff;color:#111}
+input:focus,select:focus{outline:2px solid #d7192033;border-color:var(--red)}
+.inline{display:flex;gap:18px;align-items:center;min-height:46px;flex-wrap:wrap}.inline label{font-weight:500;display:flex;align-items:center;gap:7px}.inline input{width:auto;height:auto;accent-color:var(--red)}
+.declaration{background:#fafafa;border:1px solid var(--line);border-radius:10px;padding:16px;font-size:13px;line-height:1.55;color:#333}
+.check{display:flex;align-items:flex-start;gap:10px;margin-top:14px;font-size:13px;line-height:1.45}.check input{width:18px;height:18px;flex:none;accent-color:var(--red)}
+button{border:0;background:var(--red);color:white;border-radius:10px;padding:16px 22px;font-size:15px;font-weight:800;cursor:pointer;width:100%;margin-top:20px}
+button:disabled{opacity:.55;cursor:wait}.note{text-align:center;color:var(--muted);font-size:12px;margin-top:12px}
+#status{display:none;margin-top:16px;padding:14px;border-radius:10px;background:#f0f8f1;color:#205c2b;font-size:14px}
+footer{text-align:center;color:#888;font-size:12px;padding:20px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.field.full{grid-column:auto}.panel{border-radius:12px}}
+@media print{
+ @page{size:A4;margin:12mm}
+ body{background:white;font-family:"Times New Roman",serif;color:#000}
+ header,.intro,.note,footer,button,#status{display:none!important}
+ .wrap{width:100%;margin:0}.panel{border:0;box-shadow:none;padding:0}
+ .section-title{margin:12px 0 8px;font-size:14px}
+ .grid{gap:8px 12px}label{font-size:11px}
+ input,select{height:25px;border:0;border-bottom:1px solid #333;border-radius:0;padding:0;font:12px "Times New Roman";background:white}
+ .declaration{font-size:10px;padding:10px;border:0}
+ .check{font-size:10px;margin-top:8px}
+}
+</style>
+</head>
+<body>
+<header><div class="brand">IRON<span>LIFE</span></div><div class="kicker">1ª edição • Corrida da Ironlife</div></header>
+<main class="wrap">
+<div class="intro"><h1>Ficha de inscrição</h1><p>Preencha seus dados para participar. Os campos com * são obrigatórios.</p></div>
+<form class="panel" id="registration">
+  <div class="section-title">Dados do atleta</div>
+  <div class="grid">
+    <div class="field full"><label for="nome">Nome completo *</label><input id="nome" name="nome" required autocomplete="name"></div>
+    <div class="field"><label>Sexo *</label><select name="sexo" required><option value="">Selecione</option><option>Masculino</option><option>Feminino</option><option>Prefiro não informar</option></select></div>
+    <div class="field"><label for="nascimento">Data de nascimento *</label><input id="nascimento" name="nascimento" type="date" required></div>
+    <div class="field full"><label for="endereco">Endereço *</label><input id="endereco" name="endereco" required autocomplete="street-address"></div>
+    <div class="field"><label for="cidade">Cidade *</label><input id="cidade" name="cidade" required></div>
+    <div class="field"><label for="estado">Estado (UF) *</label><input id="estado" name="estado" maxlength="2" required placeholder="PB"></div>
+    <div class="field"><label for="email">E-mail *</label><input id="email" name="email" type="email" required autocomplete="email"></div>
+    <div class="field"><label for="telefone">Telefone/Celular *</label><input id="telefone" name="telefone" type="tel" required autocomplete="tel" placeholder="(83) 99999-9999"></div>
+    <div class="field"><label for="rg">RG</label><input id="rg" name="rg"></div>
+    <div class="field"><label for="cpf">CPF *</label><input id="cpf" name="cpf" required inputmode="numeric" placeholder="000.000.000-00"></div>
+    <div class="field"><label for="idade">Idade *</label><input id="idade" name="idade" type="number" min="1" max="110" required></div>
+    <div class="field"><label for="equipe">Nome da equipe</label><input id="equipe" name="equipe"></div>
+  </div>
+  <div class="section-title">Dados da prova</div>
+  <div class="grid">
+    <div class="field"><label for="percurso">Percurso *</label><select id="percurso" name="percurso" required><option value="">Selecione</option><option>5 KM</option><option>2,5 KM – Caminhada</option></select></div>
+    <div class="field"><label for="camisa">Tamanho da camiseta *</label><select id="camisa" name="camisa" required><option value="">Selecione</option><option>PP</option><option>P</option><option>M</option><option>G</option><option>GG</option><option>XGG</option></select></div>
+    <div class="field full"><label for="peito">Número da inscrição / número de peito (preenchimento da organização)</label><input id="peito" name="peito" placeholder="Deixe em branco se ainda não foi definido"></div>
+  </div>
+  <div class="section-title">Declaração</div>
+  <div class="declaration">
+    Eu, abaixo assinado, confirmo a minha inscrição e declaro que participarei da <b>1ª CORRIDA DA IRONLIFE ACADEMIA</b> por livre e espontânea vontade, estando em plena saúde, tanto físico como mental, sem nenhum impedimento médico para a prática dessa atividade, isentando a organização do evento de qualquer responsabilidade sobre eventuais acidentes e/ou danos físicos e clínicos que eu vier a sofrer em consequência da corrida.<br><br>
+    Permito o uso do meu nome e da minha imagem para finalidades legítimas, inclusive direito de imagem nos termos da legislação vigente, renunciando, por prazo indeterminado, ao recebimento de qualquer remuneração ou renda que vier a ser auferida em decorrência de veiculações que envolvam a minha imagem na televisão ou em qualquer outro tipo de transmissão, reprodução fotográfica ou publicação.<br><br>
+    Declaro também estar ciente e de acordo, ao fazer minha inscrição, com os termos do regulamento da prova que será realizada dentro dos padrões estabelecidos pela organização do evento.
+  </div>
+  <label class="check"><input type="checkbox" name="aceite" value="Sim" required><span>Li e concordo com a declaração, com o uso de imagem descrito e com o regulamento da prova. *</span></label>
+  <label class="check"><input type="checkbox" name="maioridade" value="Sim"><span>Sou responsável legal pelo atleta menor de idade ou estou realizando minha própria inscrição como maior de idade.</span></label>
+  <button id="submitBtn" type="submit">ENVIAR INSCRIÇÃO</button>
+  <div id="status" role="status"></div>
+  <p class="note">Seus dados serão usados pela organização para gerenciar a inscrição e a participação no evento.</p>
+</form>
+</main>
+<footer>IRONLIFE • 1ª Corrida da Ironlife</footer>
+<script>
+const ENDPOINT = "COLE_A_URL_DO_WEB_APP_DO_GOOGLE_APPS_SCRIPT_AQUI";
+const form = document.getElementById("registration");
+const statusBox = document.getElementById("status");
+const btn = document.getElementById("submitBtn");
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!form.reportValidity()) return;
+  if (ENDPOINT.startsWith("COLE_")) {
+    statusBox.style.display = "block";
+    statusBox.style.background = "#fff4e5";
+    statusBox.style.color = "#754500";
+    statusBox.textContent = "O formulário está em modo de demonstração. Para receber inscrições, falta conectar a planilha e publicar o Google Apps Script.";
+    return;
+  }
+  btn.disabled = true; btn.textContent = "ENVIANDO...";
+  const data = Object.fromEntries(new FormData(form).entries());
+  data.evento = "1ª Corrida da Ironlife";
+  data.dataEnvio = new Date().toISOString();
+  try {
+    // Apps Script recebe text/plain para evitar uma requisição CORS preflight.
+    await fetch(ENDPOINT, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(data)});
+    statusBox.style.display = "block";
+    statusBox.style.background = "#f0f8f1"; statusBox.style.color = "#205c2b";
+    statusBox.textContent = "Inscrição enviada! Se o e-mail foi informado corretamente, o comprovante será encaminhado. A organização também receberá a ficha em PDF.";
+    form.reset();
+  } catch (err) {
+    statusBox.style.display = "block"; statusBox.style.background = "#fff0f0"; statusBox.style.color = "#8b1717";
+    statusBox.textContent = "Não foi possível enviar agora. Verifique sua conexão e tente novamente.";
+  } finally { btn.disabled = false; btn.textContent = "ENVIAR INSCRIÇÃO"; }
+});
+</script>
+</body></html>
