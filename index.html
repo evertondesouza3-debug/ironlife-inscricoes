@@ -76,7 +76,7 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
  .organizer-link:focus-visible{outline:2px solid #fff;outline-offset:5px}
 }
 .payment-link{display:block;margin-top:12px;padding:15px 20px;border-radius:10px;background:#137546;color:white;text-align:center;font-weight:800;text-decoration:none}
-.payment-link[hidden]{display:none}
+.payment-link[hidden],#submitBtn[hidden]{display:none}
 .payment-link:hover{background:#10613a}
 .payment-link:focus-visible{outline:2px solid #7ae8ad;outline-offset:3px}
 @media print{.payment-link{display:none}}
@@ -147,7 +147,7 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
   <div class="signature-actions"><button type="button" id="limparAssinatura">Limpar assinatura</button></div>
   <button id="submitBtn" type="submit">ENVIAR INSCRIÇÃO</button>
   <div id="status" role="status"></div>
-  <a id="paymentLink" class="payment-link" target="_blank" rel="noopener noreferrer" hidden>Continuar no WhatsApp</a>
+  <button id="paymentLink" class="payment-link" type="button" hidden>Continuar no WhatsApp</button>
   <p class="note">Seus dados serão usados pela organização para gerenciar a inscrição e a participação no evento.</p>
 </form>
 </main>
@@ -225,72 +225,110 @@ form.elements.nascimento.max = [
   String(today.getDate()).padStart(2, "0")
 ].join("-");
 
+let pending = null;
+let requestId = null;
+let whatsappUrl = "";
+
+function setStatus(message, kind = "pending") {
+  const colors = {
+    pending: ["#fff4e5", "#754500"],
+    success: ["#f0f8f1", "#205c2b"],
+    error: ["#fff0f0", "#8b1717"]
+  };
+  [statusBox.style.background, statusBox.style.color] = colors[kind];
+  statusBox.textContent = message;
+}
+
+async function sendRegistration(payload) {
+  const response = await fetch(ENDPOINT, {
+    method: "POST",
+    headers: {"Content-Type": "text/plain;charset=utf-8"},
+    body: JSON.stringify(payload)
+  });
+  const result = await response.json();
+  if (!response.ok || result.ok !== true) throw new Error("Falha ao registrar");
+  return result;
+}
+
+function showPending(registration) {
+  pending = registration;
+  btn.hidden = true;
+  paymentLink.hidden = false;
+  setStatus(`Ficha pendente. Protocolo: ${registration.protocolo}. Clique em Continuar no WhatsApp para confirmar a inscrição.`);
+}
+
+try {
+  const previous = JSON.parse(sessionStorage.getItem("ironlife-pendente"));
+  if (previous && previous.id && previous.protocolo) showPending(previous);
+} catch {
+  // O botão também funciona quando o navegador bloqueia o armazenamento local.
+}
+
 form.addEventListener("input", () => {
-  if (!btn.disabled && paymentLink.hidden) statusBox.textContent = "";
+  if (!btn.disabled && !pending && !whatsappUrl) statusBox.textContent = "";
 });
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!form.reportValidity()) return;
+  if (pending || btn.disabled || !form.reportValidity()) return;
   if (!signed) {
     assinaturaErro.hidden = false;
     pad.focus();
     return;
   }
-  if (ENDPOINT.startsWith("COLE_")) {
-    statusBox.style.background = "#fff4e5";
-    statusBox.style.color = "#754500";
-    statusBox.textContent = "O formulário está em modo de demonstração. Para receber inscrições, falta conectar a planilha e publicar o Google Apps Script.";
-    return;
-  }
-  paymentLink.hidden = true;
-  paymentLink.removeAttribute("href");
-  btn.disabled = true; btn.textContent = "ENVIANDO...";
-  const data = Object.fromEntries(new FormData(form).entries());
-  const pacote = form.elements.pacote.selectedOptions[0].textContent;
-  data.assinatura = pad.toDataURL("image/png");
-  data.evento = "2ª Corrida da Ironlife";
-  data.dataEnvio = new Date().toISOString();
+
+  btn.disabled = true;
+  btn.textContent = "SALVANDO FICHA...";
   try {
-    // Apps Script recebe text/plain para evitar uma requisição CORS preflight.
-    const response = await fetch(ENDPOINT, {
-      method: "POST",
-      headers: {"Content-Type": "text/plain;charset=utf-8"},
-      body: JSON.stringify(data)
-    });
-    const result = await response.json();
+    requestId ||= crypto.randomUUID();
+    const data = Object.fromEntries(new FormData(form));
+    data.assinatura = pad.toDataURL("image/png");
+    const result = await sendRegistration({acao: "preparar", id: requestId, data});
+    if (result.status !== "pendente" || !result.protocolo) throw new Error("Ficha pendente não retornada");
 
-    if (!response.ok || result.ok !== true) {
-      statusBox.style.background = "#fff0f0";
-      statusBox.style.color = "#8b1717";
-      statusBox.textContent = "Não foi possível confirmar a inscrição.";
-      return;
-    }
-
+    const registration = {id: requestId, protocolo: result.protocolo};
+    try { sessionStorage.setItem("ironlife-pendente", JSON.stringify(registration)); } catch {}
+    showPending(registration);
     form.reset();
     clearSignature();
-    statusBox.style.background = "#fff4e5";
-    statusBox.style.color = "#754500";
-    const protocolo = result.protocolo ? ` Protocolo: ${result.protocolo}.` : "";
-    if (WHATSAPP_NUMBER) {
-      const message = [
-        "Olá! Enviei minha ficha para a 2ª Corrida da Ironlife.",
-        `Nome: ${data.nome.trim()}`,
-        `Categoria e valor: ${pacote}`,
-        protocolo.trim(),
-        "Podem me enviar o Pix ou o link de pagamento para esse valor?"
-      ].filter(Boolean).join("\n");
-      paymentLink.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
-      paymentLink.hidden = false;
-      statusBox.textContent = `Ficha recebida.${protocolo} Pacote: ${pacote}. Peça o Pix ou o link de pagamento pelo WhatsApp e envie o comprovante na mesma conversa para confirmar sua inscrição.`;
-      paymentLink.focus();
-    } else {
-      statusBox.textContent = `Ficha recebida.${protocolo} Pacote: ${pacote}. Solicite o Pix ou o link de pagamento à organização e envie o comprovante para confirmar sua inscrição.`;
-    }
+    paymentLink.focus();
   } catch {
-    statusBox.style.background = "#fff0f0";
-    statusBox.style.color = "#8b1717";
-    statusBox.textContent = "Não foi possível verificar o recebimento da inscrição.";
-  } finally { btn.disabled = false; btn.textContent = "ENVIAR INSCRIÇÃO"; }
+    setStatus("Não foi possível guardar a ficha. Tente enviar novamente.", "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "ENVIAR INSCRIÇÃO";
+  }
+});
+
+paymentLink.addEventListener("click", async () => {
+  if (whatsappUrl) {
+    window.location.assign(whatsappUrl);
+    return;
+  }
+  if (!pending || paymentLink.disabled) return;
+  paymentLink.disabled = true;
+  paymentLink.textContent = "Confirmando inscrição...";
+  try {
+    const result = await sendRegistration({acao: "confirmar", id: pending.id});
+    if (result.status !== "confirmada") throw new Error("Inscrição não confirmada");
+
+    const message = [
+      "Olá! Enviei minha ficha para a 2ª Corrida da Ironlife.",
+      `Nome: ${result.nome}`,
+      `Categoria e valor: ${result.pacote}`,
+      `Protocolo: ${result.protocolo}.`,
+      "Podem me enviar o Pix ou o link de pagamento para esse valor?"
+    ].join("\n");
+    whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+    try { sessionStorage.removeItem("ironlife-pendente"); } catch {}
+    setStatus(`Inscrição confirmada. Protocolo: ${result.protocolo}. Continue no WhatsApp para acertar o pagamento.`, "success");
+    window.location.assign(whatsappUrl);
+  } catch {
+    setStatus("Não foi possível confirmar agora. Clique em Continuar no WhatsApp para tentar novamente.", "error");
+  } finally {
+    paymentLink.disabled = false;
+    paymentLink.textContent = "Continuar no WhatsApp";
+  }
 });
 </script>
 </body></html>
