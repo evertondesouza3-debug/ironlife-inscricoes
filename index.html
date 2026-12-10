@@ -272,7 +272,13 @@ form.addEventListener("submit", async (event) => {
     statusBox.style.color = "#754500";
     const protocolo = result.protocolo ? ` Protocolo: ${result.protocolo}.` : "";
     if (WHATSAPP_NUMBER) {
-      const message = `Olá! Enviei minha ficha para a 2ª Corrida da Ironlife.${protocolo} Podem me enviar o Pix ou o link para pagamento?`;
+      const message = [
+        "Olá! Enviei minha ficha para a 2ª Corrida da Ironlife.",
+        `Nome: ${data.nome.trim()}`,
+        `Categoria e valor: ${pacote}`,
+        protocolo.trim(),
+        "Podem me enviar o Pix ou o link de pagamento para esse valor?"
+      ].filter(Boolean).join("\n");
       paymentLink.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
       paymentLink.hidden = false;
       statusBox.textContent = `Ficha recebida.${protocolo} Pacote: ${pacote}. Peça o Pix ou o link de pagamento pelo WhatsApp e envie o comprovante na mesma conversa para confirmar sua inscrição.`;
