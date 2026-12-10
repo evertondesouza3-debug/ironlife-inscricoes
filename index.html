@@ -42,10 +42,10 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
  .check{font-size:10px;margin-top:8px}
 }
 
-.event-logo{display:block;width:min(100%,410px);aspect-ratio:3/1;object-fit:cover;margin:auto;border-radius:10px;background:#fff}
+.event-logo{display:block;width:min(100%,410px);aspect-ratio:3/1;object-fit:cover;margin:auto;filter:url(#logo-on-dark)}
 .organizer{display:grid;justify-items:center;gap:12px}
-.organizer-link{display:grid;justify-items:center;gap:10px;color:inherit;text-underline-offset:4px}
-.organizer-logo{display:block;width:min(200px,100%);aspect-ratio:4.3/1;object-fit:cover;border-radius:5px;background:#fff}
+.organizer-link{display:block;width:min(200px,100%)}
+.organizer-logo{display:block;width:100%;aspect-ratio:4.3/1;object-fit:cover;filter:url(#logo-on-dark) brightness(0) invert(1)}
 @media screen{
  :root{color-scheme:light;--bg:#080808}
  header,.organizer{position:relative;isolation:isolate;overflow:hidden}
@@ -60,7 +60,6 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
    background:repeating-linear-gradient(135deg,#e01c2a 0 2px,transparent 2px 8px);
    clip-path:polygon(100% 34%,100% 100%,77% 100%);opacity:.55;
  }
- .event-logo{box-shadow:0 14px 36px #0007}
  .wrap{margin:clamp(24px,5vw,46px) auto clamp(32px,6vw,62px)}
  .intro h1{color:#fff}
  .intro p{color:#d1d1d1}
@@ -73,8 +72,7 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
  .organizer::before{clip-path:polygon(0 0,22% 0,9% 100%,0 100%)}
  .organizer::after{clip-path:polygon(100% 0,100% 100%,75% 100%)}
  .organizer > span{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
- .organizer-link{font-size:13px;font-weight:700}
- .organizer-link:hover{color:#ffb8bf}
+ .organizer-link:hover{opacity:.82}
  .organizer-link:focus-visible{outline:2px solid #fff;outline-offset:5px}
 }
 .payment-link{display:block;margin-top:12px;padding:15px 20px;border-radius:10px;background:#137546;color:white;text-align:center;font-weight:800;text-decoration:none}
@@ -85,6 +83,18 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
 </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <filter id="logo-on-dark" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="
+        0 0 0 0 1
+        -1.25 1.25 0 0 1
+        -1.25 0 1.25 0 1
+        0 -1.08 0 0 1"/>
+      <feComposite in2="SourceAlpha" operator="in"/>
+    </filter>
+  </defs>
+</svg>
 <header>
   <img class="event-logo" src="assets/logo-corrida.jpg" alt="2ª edição da Corrida da Ironlife. Acredite. Persista. Vença.">
 </header>
@@ -144,8 +154,7 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
 <footer class="organizer">
   <span>Realização</span>
   <a class="organizer-link" href="https://www.instagram.com/ironlifefc/" target="_blank" rel="noopener noreferrer">
-    <img class="organizer-logo" src="assets/logo-academia.png" alt="Ironlife Fitness Center">
-    <span>@ironlifefc</span>
+    <img class="organizer-logo" src="assets/logo-academia.png" alt="Ironlife Fitness Center no Instagram">
   </a>
 </footer>
 <script>
