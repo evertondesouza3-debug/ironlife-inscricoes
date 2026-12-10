@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#d71920">
+<meta name="theme-color" content="#0a0a0a">
 <title>Inscrições | Corrida da Ironlife</title>
 <style>
 :root{--red:#d71920;--ink:#171717;--muted:#686868;--line:#e7e7e7;--bg:#f4f4f4}
@@ -43,6 +43,25 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
  .declaration{font-size:10px;padding:10px;border:0}
  .check{font-size:10px;margin-top:8px}
 }
+
+@media screen{
+ :root{color-scheme:dark;--red:#d71920;--ink:#f9f9f9;--muted:#c3c3c3;--line:#303030;--bg:#0a0a0a}
+ header{background:#0a0a0a;padding:26px 18px;border-bottom:3px solid var(--red)}
+ .panel{background:#101010;box-shadow:0 16px 50px #0008}
+ input,select{background:#1c1c1c;color:var(--ink);border-color:#454545}
+ input::placeholder{color:#a5a5a5}
+ input:focus,select:focus,.signature-pad:focus{outline:2px solid #ff6b70;outline-offset:2px}
+ .declaration{background:#191919;color:var(--ink)}
+ .signature-actions button{background:#282828;color:var(--ink)}
+ .signature-error{color:#ff9b9f}
+ footer{color:var(--muted)}
+}
+.event-logo{display:block;width:min(100%,365px);height:auto;margin:auto;border-radius:10px}
+.payment-link{display:block;margin-top:12px;padding:15px 20px;border-radius:10px;background:#137546;color:white;text-align:center;font-weight:800;text-decoration:none}
+.payment-link[hidden]{display:none}
+.payment-link:hover{background:#10613a}
+.payment-link:focus-visible{outline:2px solid #7ae8ad;outline-offset:3px}
+@media print{.payment-link{display:none}}
 </style>
 </head>
 <body>
@@ -99,13 +118,16 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
   <div class="signature-actions"><button type="button" id="limparAssinatura">Limpar assinatura</button></div>
   <button id="submitBtn" type="submit">ENVIAR INSCRIÇÃO</button>
   <div id="status" role="status"></div>
+  <a id="paymentLink" class="payment-link" target="_blank" rel="noopener noreferrer" hidden>Continuar no WhatsApp</a>
   <p class="note">Seus dados serão usados pela organização para gerenciar a inscrição e a participação no evento.</p>
 </form>
 </main>
 <footer>IRONLIFE • 2ª Corrida da Ironlife</footer>
 <script>
 const ENDPOINT = "https://script.google.com/macros/s/AKfycbzNt6T3LdE5yr8mW8qLWCPMrW6q5TYAdj9r7m9PgWMUJBiSXt2Q8Cy04CDtG7QgyyMX/exec";
+const WHATSAPP_NUMBER = "";
 const form = document.getElementById("registration");
+const paymentLink = document.getElementById("paymentLink");
 const statusBox = document.getElementById("status");
 const btn = document.getElementById("submitBtn");
 const pad = document.getElementById("assinatura");
@@ -170,7 +192,7 @@ form.elements.nascimento.max = [
 ].join("-");
 
 form.addEventListener("input", () => {
-  if (!btn.disabled) statusBox.textContent = "";
+  if (!btn.disabled && paymentLink.hidden) statusBox.textContent = "";
 });
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -186,6 +208,8 @@ form.addEventListener("submit", async (event) => {
     statusBox.textContent = "O formulário está em modo de demonstração. Para receber inscrições, falta conectar a planilha e publicar o Google Apps Script.";
     return;
   }
+  paymentLink.hidden = true;
+  paymentLink.removeAttribute("href");
   btn.disabled = true; btn.textContent = "ENVIANDO...";
   const data = Object.fromEntries(new FormData(form).entries());
   const pacote = form.elements.pacote.selectedOptions[0].textContent;
@@ -213,7 +237,15 @@ form.addEventListener("submit", async (event) => {
     statusBox.style.background = "#fff4e5";
     statusBox.style.color = "#754500";
     const protocolo = result.protocolo ? ` Protocolo: ${result.protocolo}.` : "";
-    statusBox.textContent = `Ficha recebida.${protocolo} Pacote: ${pacote}. Para confirmar sua inscrição, envie o comprovante do pagamento à organização.`;
+    if (WHATSAPP_NUMBER) {
+      const message = `Olá! Enviei minha ficha para a 2ª Corrida da Ironlife.${protocolo} Podem me enviar o Pix ou o link para pagamento?`;
+      paymentLink.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+      paymentLink.hidden = false;
+      statusBox.textContent = `Ficha recebida.${protocolo} Pacote: ${pacote}. Peça o Pix ou o link de pagamento pelo WhatsApp e envie o comprovante na mesma conversa para confirmar sua inscrição.`;
+      paymentLink.focus();
+    } else {
+      statusBox.textContent = `Ficha recebida.${protocolo} Pacote: ${pacote}. Solicite o Pix ou o link de pagamento à organização e envie o comprovante para confirmar sua inscrição.`;
+    }
   } catch {
     statusBox.style.background = "#fff0f0";
     statusBox.style.color = "#8b1717";
