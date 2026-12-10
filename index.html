@@ -9,8 +9,6 @@
 :root{--red:#d71920;--ink:#171717;--muted:#686868;--line:#e7e7e7;--bg:#f4f4f4}
 *{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
 header{background:#111;color:#fff;padding:26px 18px 34px;text-align:center;border-bottom:5px solid var(--red)}
-.brand{font-weight:900;font-style:italic;font-size:clamp(25px,5vw,42px);letter-spacing:-1.5px}.brand span{color:var(--red)}
-.kicker{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#bbb;margin-top:5px}
 .wrap{width:min(900px,calc(100% - 28px));margin:26px auto 50px}
 .intro{text-align:center;margin:0 auto 22px}.intro h1{font-size:clamp(23px,4vw,34px);margin:0 0 8px}.intro p{color:var(--muted);margin:0}
 .panel{background:white;border:1px solid var(--line);border-radius:16px;padding:clamp(18px,4vw,30px);box-shadow:0 8px 28px #0000000a}
@@ -56,7 +54,10 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
  .signature-error{color:#ff9b9f}
  footer{color:var(--muted)}
 }
-.event-logo{display:block;width:min(100%,365px);height:auto;margin:auto;border-radius:10px}
+.event-logo{display:block;width:min(100%,410px);aspect-ratio:3/1;object-fit:cover;margin:auto;border-radius:10px;background:#fff}
+.organizer{display:grid;justify-items:center;gap:10px}
+.organizer-link{display:grid;justify-items:center;gap:8px;color:inherit;text-underline-offset:3px}
+.organizer-logo{display:block;width:170px;aspect-ratio:4.3/1;object-fit:cover;border-radius:5px;background:#fff}
 .payment-link{display:block;margin-top:12px;padding:15px 20px;border-radius:10px;background:#137546;color:white;text-align:center;font-weight:800;text-decoration:none}
 .payment-link[hidden]{display:none}
 .payment-link:hover{background:#10613a}
@@ -65,7 +66,9 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
 </style>
 </head>
 <body>
-<header><div class="brand">IRON<span>LIFE</span></div><div class="kicker">2ª edição • Corrida da Ironlife</div></header>
+<header>
+  <img class="event-logo" src="assets/logo-corrida.jpg" alt="2ª edição da Corrida da Ironlife. Acredite. Persista. Vença.">
+</header>
 <main class="wrap">
 <div class="intro"><h1>Ficha de inscrição</h1><p>Preencha seus dados para participar. Os campos com * são obrigatórios.</p></div>
 <form class="panel" id="registration">
@@ -122,7 +125,13 @@ footer{text-align:center;color:#888;font-size:12px;padding:20px}
   <p class="note">Seus dados serão usados pela organização para gerenciar a inscrição e a participação no evento.</p>
 </form>
 </main>
-<footer>IRONLIFE • 2ª Corrida da Ironlife</footer>
+<footer class="organizer">
+  <span>Realização</span>
+  <a class="organizer-link" href="https://www.instagram.com/ironlifefc/" target="_blank" rel="noopener noreferrer">
+    <img class="organizer-logo" src="assets/logo-academia.png" alt="Ironlife Fitness Center">
+    <span>@ironlifefc</span>
+  </a>
+</footer>
 <script>
 const ENDPOINT = "https://script.google.com/macros/s/AKfycbzNt6T3LdE5yr8mW8qLWCPMrW6q5TYAdj9r7m9PgWMUJBiSXt2Q8Cy04CDtG7QgyyMX/exec";
 const WHATSAPP_NUMBER = "5583999037613";
