@@ -46,6 +46,13 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
  #printReport th:nth-last-child(2),#printReport td:nth-last-child(2){white-space:nowrap}
  h2{margin:0 0 8px}thead{display:table-header-group}tr{break-inside:avoid}
 }
+
+.admin-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;border-bottom:1px solid #ddd;padding-bottom:12px}
+.admin-tabs [aria-pressed=true]{background:#be131c;color:#fff}
+.manual-fields input{width:100%;min-width:0;padding:8px;border:1px solid #aaa;border-radius:6px;color:#171717;background:#fff;font:inherit}
+.revenue{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px;margin:0 0 18px}
+.revenue div{border:1px solid #ddd;border-radius:8px;padding:10px}
+.revenue dt{font-weight:800;margin-bottom:4px}.revenue dd{margin:0;font-size:.87rem}
 </style>
 </head>
 <body>
@@ -56,13 +63,46 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
     <a id="login" class="button" href="https://script.google.com/macros/s/AKfycbxbtBWZkq-gLYvCBs8D0vGxQULDOoHKpsQ6D0NTgwJi6j2YzGIRHtfScy8stfdvOK8Jhg/exec">Entrar com Google</a>
     <button id="retry" class="secondary" type="button" hidden>Tentar novamente</button>
     <section id="dashboard" hidden>
+      <nav class="admin-tabs" aria-label="Seções administrativas">
+        <button type="button" class="secondary" data-view="inscricoes" aria-pressed="true">Inscrições</button>
+        <button type="button" class="secondary" data-view="patrocinio" aria-pressed="false">Patrocinadores</button>
+        <button type="button" class="secondary" data-view="cortesia" aria-pressed="false">Cortesias</button>
+      </nav>
+      <section id="manualPanel" hidden>
+        <h2 id="manualTitle"></h2>
+        <p id="manualTotals"></p>
+        <form id="manualForm">
+          <div class="filters manual-fields">
+            <label id="empresaField">Empresa <input name="empresa" maxlength="150"></label>
+            <label id="modalidadeField">Tipo de cortesia <select name="modalidade"><option>Professor</option><option>Aluno</option><option>Outra cortesia</option></select></label>
+            <label>Valor combinado (R$) <input name="valor" inputmode="decimal" placeholder="0,00" required></label>
+            <label id="recebidoField">Valor recebido (R$) <input name="recebido" inputmode="decimal" placeholder="0,00"></label>
+            <label id="pagoField">Pagamento <select name="pago"><option value="false">Pendente</option><option value="true">Pago</option></select></label>
+            <label>Nome do atleta <input name="nome" maxlength="150"></label>
+            <label>Cidade <input name="cidade" maxlength="150"></label>
+            <label>Equipe <input name="equipe" maxlength="150"></label>
+            <label>Percurso <select name="percurso"><option value="">Selecione</option><option>5 KM</option><option>2,5 KM – Caminhada</option></select></label>
+            <label>Camiseta <select name="tamanho"><option value="">Selecione</option><option>PP</option><option>P</option><option>M</option><option>G</option><option>GG</option><option>XG</option></select></label>
+          </div>
+          <div class="actions">
+            <button type="submit" id="manualSave">Salvar cadastro</button>
+            <button type="button" class="secondary" id="manualReset">Novo cadastro</button>
+          </div>
+        </form>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Cadastros manuais">
+          <table><thead><tr><th id="manualGroup">Empresa</th><th>Atleta</th><th>Camiseta</th><th>Combinado</th><th>Recebido</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="manualRows"></tbody></table>
+        </div>
+      </section>
+      <section id="inscricoesPanel">
+        <dl class="revenue" id="revenue"></dl>
+
       <div id="filters" class="filters">
         <label>Cidade <select id="cityFilter" data-field="cidade"></select></label>
         <label>Categoria <select id="categoryFilter" data-field="categoria"></select></label>
         <label>Equipe <select id="teamFilter" data-field="equipe"></select></label>
         <label>Percurso <select id="courseFilter" data-field="percurso"></select></label>
         <label>Camiseta <select id="shirtFilter" data-field="tamanho"></select></label>
-        <label>Pagamento <select id="paymentFilter"><option value="">Todos</option><option value="true">Pago</option><option value="false">Pendente</option></select></label>
+        <label>Pagamento <select id="paymentFilter"><option value="">Todos</option><option value="true">Pago</option><option value="false">Pendente</option><option value="isenta">Cortesia integral ou vaga de patrocinador</option></select></label>
       </div>
       <dl class="summary">
         <div><dt>Total de inscritos</dt><dd id="registered">0</dd></div>
@@ -75,7 +115,7 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
       <p id="resultCount" aria-live="polite"></p>
       <div class="actions">
         <button id="printReportButton" type="button">Imprimir relatório completo</button>
-        <button id="print" class="secondary" type="button">Imprimir lista dos pagos</button>
+        <button id="print" class="secondary" type="button">Imprimir lista de kits</button>
         <button id="reload" class="secondary" type="button">Atualizar lista</button>
         <button id="logout" class="secondary" type="button">Sair</button>
       </div>
@@ -85,10 +125,11 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
           <tbody id="roster"></tbody>
         </table>
       </div>
+      </section>
     </section>
   </div>
   <section id="printList">
-    <h2>Corrida da Ironlife — Camisetas dos inscritos pagos</h2>
+    <h2>Corrida da Ironlife — Lista de camisetas e kits</h2>
     <p id="totals"></p>
     <table>
       <thead><tr><th>Nome</th><th>Cidade</th><th>Camiseta</th><th>Pagamento</th></tr></thead>
@@ -99,6 +140,7 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
     <h2>Corrida da Ironlife — Relatório de inscrições</h2>
     <p id="printFilters"></p>
     <p id="printFinance"></p>
+    <p id="printRevenue"></p>
     <p id="printShirts"></p>
     <p id="printMissing" hidden></p>
     <table>
@@ -153,10 +195,14 @@ async function api(acao, args = {}) {
 function sair(message) {
   session = "";
   rows = [];
+  manualRecords = [];
+  manualRows.replaceChildren();
+  resetManual();
+  showView("inscricoes");
   roster.replaceChildren();
   document.getElementById("printRows").replaceChildren();
   document.getElementById("printReportRows").replaceChildren();
-  for (const id of ["printFilters","printFinance","printShirts","printMissing"]) document.getElementById(id).textContent = "";
+  for (const id of ["printFilters","printFinance","printRevenue","printShirts","printMissing"]) document.getElementById(id).textContent = "";
   delete document.body.dataset.print;
   document.getElementById("totals").textContent = "";
   try { sessionStorage.removeItem("ironlife-adm"); } catch {}
@@ -176,9 +222,12 @@ function cells(item) {
 
 function updateActions() {
   reloadButton.disabled = loading || saving > 0;
+  manualSave.disabled = loading || saving > 0;
+  document.getElementById("manualReset").disabled = loading || saving > 0;
+  for (const button of document.querySelectorAll("[data-view]")) button.disabled = loading || saving > 0;
   for (const select of filters.querySelectorAll("select")) select.disabled = loading || saving > 0;
   printReportButton.disabled = loading || saving > 0 || !filteredRows().length;
-  printButton.disabled = loading || saving > 0 || !rows.some(item => item.pago);
+  printButton.disabled = loading || saving > 0 || !rows.some(item => item.kit || item.pago);
 }
 
 function filterKey(value) {
@@ -238,7 +287,7 @@ function populateFilters() {
 
 function filteredRows() {
   return rows.filter(item => fieldFilters.every(select => !select.value || select.value === filterValue(item,select.dataset.field).key)
-    && (!paymentFilter.value || paymentFilter.value === String(item.pago)));
+    && (!paymentFilter.value || paymentFilter.value === (item.kit && !item.pago ? "isenta" : String(item.pago))));
 }
 
 function renderSummary(visible) {
@@ -279,6 +328,11 @@ function render() {
   roster.replaceChildren();
   for (const item of visible) {
     const row = financeCells(item);
+    if (item.statusManual) {
+      row.insertCell().textContent = item.statusManual;
+      roster.append(row);
+      continue;
+    }
     const select = document.createElement("select");
     select.setAttribute("aria-label", "Pagamento de " + item.nome);
     select.add(new Option("Pendente", "false"));
@@ -297,6 +351,7 @@ function render() {
           item.pago = pago;
           status.textContent = "Pagamento atualizado.";
           renderSummary(filteredRows());
+          renderRevenue();
         }
       } catch (err) {
         select.value = String(item.pago);
@@ -324,7 +379,11 @@ async function load() {
   try {
     const data = await api("admin_lista");
     if (auth !== session) return;
-    rows = data.inscricoes;
+    manualRecords = data.manuais || [];
+    rows = [...data.inscricoes,...manualRecords.filter(item=>item.nome).map(rosterManual)]
+      .sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
+    renderRevenue();
+    if (view !== "inscricoes") renderManual();
     populateFilters();
     render();
     login.hidden = true;
@@ -342,7 +401,7 @@ async function load() {
 }
 
 printButton.addEventListener("click", () => {
-  const paid = rows.filter(item => item.pago);
+  const paid = rows.filter(item => item.pago || item.kit);
   const order = size => sizes.includes(size) ? sizes.indexOf(size) : sizes.length;
   paid.sort((a,b) => order(a.tamanho)-order(b.tamanho) || a.tamanho.localeCompare(b.tamanho) || a.nome.localeCompare(b.nome,"pt-BR"));
   const totals = new Map();
@@ -350,7 +409,7 @@ printButton.addEventListener("click", () => {
   printRows.replaceChildren();
   for (const item of paid) {
     const row = cells(item);
-    row.insertCell().textContent = "Pago";
+    row.insertCell().textContent = item.statusManual || "Pago";
     printRows.append(row);
     totals.set(item.tamanho, (totals.get(item.tamanho) || 0) + 1);
   }
@@ -370,13 +429,14 @@ printReportButton.addEventListener("click", () => {
     "A receber: " + text("outstanding")
   ].join(" · ");
   document.getElementById("printShirts").textContent = text("shirtCounts");
+  document.getElementById("printRevenue").textContent = "Financeiro geral — " + [...document.querySelectorAll("#revenue div")].map(box=>box.querySelector("dt").textContent + ": " + box.querySelector("dd").textContent).join(" | ");
   const missing = document.getElementById("printMissing");
   missing.textContent = text("missingValues");
   missing.hidden = document.getElementById("missingValues").hidden;
   const reportRows = document.getElementById("printReportRows");
   reportRows.replaceChildren(...visible.map(item => {
     const row = financeCells(item);
-    row.insertCell().textContent = item.pago ? "Pago" : "Pendente";
+    row.insertCell().textContent = item.statusManual || (item.pago ? "Pago" : "Pendente");
     return row;
   }));
   document.body.dataset.print = "report";
@@ -388,6 +448,171 @@ filters.addEventListener("change", render);
 retryButton.addEventListener("click", load);
 reloadButton.addEventListener("click", load);
 document.getElementById("logout").addEventListener("click", () => sair("Você saiu da área administrativa."));
+const manualPanel = document.getElementById("manualPanel");
+const manualForm = document.getElementById("manualForm");
+const manualRows = document.getElementById("manualRows");
+const manualSave = document.getElementById("manualSave");
+const money = cents => currency.format(cents / 100);
+const courseFields = ["cidade","percurso","tamanho"];
+let manualRecords = [];
+let manualId = "";
+let view = "inscricoes";
+
+function centsFromInput(input) {
+  const value = input.trim().replace(",",".");
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return NaN;
+  const [real,centavos=""] = value.split(".");
+  return Number(real)*100 + Number(centavos.padEnd(2,"0"));
+}
+
+function manualStatus(item) {
+  if (item.tipo === "cortesia" && item.valor === 0) return "Cortesia integral";
+  if (item.valor === item.recebido) return "Pago";
+  return item.recebido ? "Parcial" : "Pendente";
+}
+
+function rosterManual(item) {
+  const patrocinio = item.tipo === "patrocinio";
+  return {
+    protocolo:item.id,nome:item.nome,cidade:item.cidade,equipe:item.equipe,
+    percurso:item.percurso,tamanho:item.tamanho,tipo:item.tipo,
+    categoria:patrocinio ? "Patrocinador" : "Cortesia — " + item.grupo,
+    valorCentavos:patrocinio ? 0 : item.valor,
+    pago:!patrocinio && item.valor > 0 && item.valor === item.recebido,
+    kit:patrocinio || item.valor === item.recebido,
+    statusManual:patrocinio ? "Vaga de patrocinador" : manualStatus(item)
+  };
+}
+
+function summarizeManual(records) {
+  return records.reduce((sum,item)=>({valor:sum.valor+item.valor,recebido:sum.recebido+item.recebido}),{valor:0,recebido:0});
+}
+
+function summarizePublic(items) {
+  return items.reduce((sum,item)=>{
+    const valor = Number.isSafeInteger(item.valorCentavos) ? item.valorCentavos : 0;
+    return {valor:sum.valor+valor,recebido:sum.recebido+(item.pago ? valor : 0)};
+  },{valor:0,recebido:0});
+}
+
+function revenueText(total) {
+  return "Combinado " + money(total.valor) + " · Recebido " + money(total.recebido) +
+    " · A receber " + money(total.valor-total.recebido);
+}
+
+function renderRevenue() {
+  const metrics = [
+    ["Inscrições comuns",summarizePublic(rows.filter(item=>!item.tipo))],
+    ["Cortesias",summarizeManual(manualRecords.filter(item=>item.tipo==="cortesia"))],
+    ["Patrocínios",summarizeManual(manualRecords.filter(item=>item.tipo==="patrocinio"))]
+  ];
+  const revenue = document.getElementById("revenue");
+  revenue.replaceChildren();
+  for(const [label,total] of metrics) {
+    const box = document.createElement("div");
+    const title = document.createElement("dt");
+    const values = document.createElement("dd");
+    title.textContent = label;
+    values.textContent = revenueText(total);
+    box.append(title,values);
+    revenue.append(box);
+  }
+}
+
+function updateAthleteFields() {
+  const required = view === "cortesia" || Boolean(manualForm.elements.nome.value.trim());
+  for (const field of courseFields) manualForm.elements[field].required = required;
+}
+
+function resetManual() {
+  manualForm.reset();
+  manualId = "";
+  manualSave.textContent = "Salvar cadastro";
+  updateAthleteFields();
+}
+
+function editManual(item) {
+  manualId = item.id;
+  const fields = manualForm.elements;
+  fields[item.tipo === "patrocinio" ? "empresa" : "modalidade"].value = item.grupo;
+  for (const field of ["nome","cidade","equipe","percurso","tamanho"]) fields[field].value = item[field] || "";
+  fields.valor.value = (item.valor / 100).toFixed(2).replace(".",",");
+  fields.recebido.value = (item.recebido / 100).toFixed(2).replace(".",",");
+  fields.pago.value = String(item.valor > 0 && item.valor === item.recebido);
+  manualSave.textContent = "Salvar alterações";
+  updateAthleteFields();
+  fields[item.tipo === "patrocinio" ? "empresa" : "nome"].focus();
+}
+
+function renderManual() {
+  const list = manualRecords.filter(item=>item.tipo===view);
+  document.getElementById("manualTotals").textContent = revenueText(summarizeManual(list));
+  manualRows.replaceChildren();
+  for (const item of list) {
+    const row = document.createElement("tr");
+    for (const value of [item.grupo,item.nome || "A definir",item.tamanho || "—",money(item.valor),money(item.recebido),manualStatus(item)]) row.insertCell().textContent = value;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary";
+    button.textContent = "Editar";
+    button.addEventListener("click",()=>editManual(item));
+    row.insertCell().append(button);
+    manualRows.append(row);
+  }
+}
+
+function showView(id) {
+  view = id;
+  const sponsor = view === "patrocinio";
+  for (const button of document.querySelectorAll("[data-view]")) button.setAttribute("aria-pressed",String(button.dataset.view===view));
+  document.getElementById("inscricoesPanel").hidden = view !== "inscricoes";
+  manualPanel.hidden = view === "inscricoes";
+  if (manualPanel.hidden) return;
+  document.getElementById("manualTitle").textContent = sponsor ? "Patrocinadores" : "Cortesias";
+  document.getElementById("manualGroup").textContent = sponsor ? "Empresa" : "Tipo";
+  document.getElementById("empresaField").hidden = !sponsor;
+  document.getElementById("recebidoField").hidden = !sponsor;
+  document.getElementById("modalidadeField").hidden = sponsor;
+  document.getElementById("pagoField").hidden = sponsor;
+  manualForm.elements.empresa.required = sponsor;
+  manualForm.elements.nome.required = !sponsor;
+  resetManual();
+  renderManual();
+}
+
+document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>showView(button.dataset.view)));
+manualForm.elements.nome.addEventListener("input",updateAthleteFields);
+document.getElementById("manualReset").addEventListener("click",resetManual);
+manualForm.addEventListener("submit",async(event)=>{
+  event.preventDefault();
+  if (saving || loading) return;
+  const tipo = view;
+  const auth = session;
+  const data = Object.fromEntries(new FormData(manualForm));
+  const valor = centsFromInput(data.valor);
+  const recebido = tipo === "patrocinio" ? centsFromInput(data.recebido.trim() || "0") : (data.pago === "true" ? valor : 0);
+  if (!Number.isSafeInteger(valor) || !Number.isSafeInteger(recebido) || recebido > valor) {
+    status.textContent = "Use valores como 75,00. O recebido deve ser igual ou menor que o combinado.";
+    return;
+  }
+  manualId ||= crypto.randomUUID();
+  const item = {...data,id:manualId,tipo,grupo:tipo==="patrocinio"?data.empresa:data.modalidade,valor,recebido};
+  saving++;
+  updateActions();
+  try {
+    await api("admin_manual_salvar",{item});
+    if (auth !== session) return;
+    if (view === tipo) resetManual();
+    await load();
+    if (auth === session && retryButton.hidden) status.textContent = "Cadastro salvo.";
+  } catch(err) {
+    if (err.message !== "sessao" && auth === session) status.textContent = "Não foi possível salvar o cadastro. Confira os campos e tente novamente.";
+  } finally {
+    saving--;
+    updateActions();
+  }
+});
+
 if (session) load();
 </script>
 </body>
