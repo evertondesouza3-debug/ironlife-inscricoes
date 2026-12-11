@@ -20,7 +20,7 @@ th,td{vertical-align:middle;padding:11px 8px;border-bottom:1px solid #ddd}
 td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px solid #aaa;border-radius:5px;max-width:100%}
 #status{min-height:1.4em;margin:0 0 14px;color:#4b4b4b}
 [hidden]{display:none!important}
-#printList{display:none}
+#printList,#printReport{display:none}
 .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 18px}
 .summary div{padding:12px;background:#f6f6f6;border-radius:8px;border-left:3px solid #be131c}
 .summary dt{font-size:.82rem;color:#4b4b4b}
@@ -36,8 +36,14 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
 @media(max-width:600px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){th,td{padding:9px 4px;font-size:13px}}
 @media print{
- @page{margin:12mm}body{background:#fff;color:#000}main{max-width:none;padding:0}
- #app,h1{display:none}#printList{display:block}
+ @page{margin:12mm}
+ @page financeiro{size:A4 landscape;margin:12mm}
+ body{background:#fff;color:#000}main{max-width:none;padding:0}
+ #app,h1{display:none}
+ body[data-print="shirts"] #printList,body[data-print="report"] #printReport{display:block}
+ #printReport{page:financeiro;font-size:10pt}
+ #printReport th,#printReport td{padding:6px 5px}
+ #printReport th:nth-last-child(2),#printReport td:nth-last-child(2){white-space:nowrap}
  h2{margin:0 0 8px}thead{display:table-header-group}tr{break-inside:avoid}
 }
 </style>
@@ -68,7 +74,8 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
       <p id="shirtCounts"></p>
       <p id="resultCount" aria-live="polite"></p>
       <div class="actions">
-        <button id="print" type="button">Imprimir lista dos pagos</button>
+        <button id="printReportButton" type="button">Imprimir relatório completo</button>
+        <button id="print" class="secondary" type="button">Imprimir lista dos pagos</button>
         <button id="reload" class="secondary" type="button">Atualizar lista</button>
         <button id="logout" class="secondary" type="button">Sair</button>
       </div>
@@ -88,6 +95,17 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
       <tbody id="printRows"></tbody>
     </table>
   </section>
+  <section id="printReport">
+    <h2>Corrida da Ironlife — Relatório de inscrições</h2>
+    <p id="printFilters"></p>
+    <p id="printFinance"></p>
+    <p id="printShirts"></p>
+    <p id="printMissing" hidden></p>
+    <table>
+      <thead><tr><th>Nome</th><th>Cidade</th><th>Camiseta</th><th>Categoria</th><th>Equipe</th><th>Percurso</th><th>Valor</th><th>Pagamento</th></tr></thead>
+      <tbody id="printReportRows"></tbody>
+    </table>
+  </section>
 </main>
 <script>
 const endpoint = "https://script.google.com/macros/s/AKfycbzNt6T3LdE5yr8mW8qLWCPMrW6q5TYAdj9r7m9PgWMUJBiSXt2Q8Cy04CDtG7QgyyMX/exec";
@@ -95,6 +113,7 @@ const login = document.getElementById("login");
 const dashboard = document.getElementById("dashboard");
 const roster = document.getElementById("roster");
 const printButton = document.getElementById("print");
+const printReportButton = document.getElementById("printReportButton");
 const reloadButton = document.getElementById("reload");
 const status = document.getElementById("status");
 const retryButton = document.getElementById("retry");
@@ -136,6 +155,9 @@ function sair(message) {
   rows = [];
   roster.replaceChildren();
   document.getElementById("printRows").replaceChildren();
+  document.getElementById("printReportRows").replaceChildren();
+  for (const id of ["printFilters","printFinance","printShirts","printMissing"]) document.getElementById(id).textContent = "";
+  delete document.body.dataset.print;
   document.getElementById("totals").textContent = "";
   try { sessionStorage.removeItem("ironlife-adm"); } catch {}
   login.hidden = false;
@@ -155,6 +177,7 @@ function cells(item) {
 function updateActions() {
   reloadButton.disabled = loading || saving > 0;
   for (const select of filters.querySelectorAll("select")) select.disabled = loading || saving > 0;
+  printReportButton.disabled = loading || saving > 0 || !filteredRows().length;
   printButton.disabled = loading || saving > 0 || !rows.some(item => item.pago);
 }
 
@@ -210,13 +233,18 @@ function renderSummary(visible) {
     (shirtOrder.filter(size => shirtCounts.has(size)).map(size => size + " " + shirtCounts.get(size)).join(" · ") || "nenhuma");
 }
 
+function financeCells(item) {
+  const row = cells(item);
+  for (const value of [item.categoria,item.equipe,item.percurso]) row.insertCell().textContent = value || "—";
+  row.insertCell().textContent = Number.isSafeInteger(item.valorCentavos) ? currency.format(item.valorCentavos / 100) : "—";
+  return row;
+}
+
 function render() {
   const visible = filteredRows();
   roster.replaceChildren();
   for (const item of visible) {
-    const row = cells(item);
-    for (const value of [item.categoria,item.equipe,item.percurso]) row.insertCell().textContent = value || "—";
-    row.insertCell().textContent = Number.isSafeInteger(item.valorCentavos) ? currency.format(item.valorCentavos / 100) : "—";
+    const row = financeCells(item);
     const select = document.createElement("select");
     select.setAttribute("aria-label", "Pagamento de " + item.nome);
     select.add(new Option("Pendente", "false"));
@@ -293,8 +321,35 @@ printButton.addEventListener("click", () => {
     totals.set(item.tamanho, (totals.get(item.tamanho) || 0) + 1);
   }
   document.getElementById("totals").textContent = ["Total "+paid.length, ...Array.from(totals, ([size,count])=>size+" "+count)].join(" · ");
+  document.body.dataset.print = "shirts";
   window.print();
 });
+
+printReportButton.addEventListener("click", () => {
+  const visible = filteredRows();
+  const text = id => document.getElementById(id).textContent;
+  const selected = [...fieldFilters,paymentFilter].filter(select => select.value)
+    .map(select => select.labels[0].firstChild.textContent.trim() + ": " + select.selectedOptions[0].text);
+  document.getElementById("printFilters").textContent = selected.length ? "Filtros — " + selected.join(" · ") : "Todos os inscritos";
+  document.getElementById("printFinance").textContent = [
+    text("resultCount"), "Valor total: " + text("expected"), "Recebido: " + text("received"),
+    "A receber: " + text("outstanding")
+  ].join(" · ");
+  document.getElementById("printShirts").textContent = text("shirtCounts");
+  const missing = document.getElementById("printMissing");
+  missing.textContent = text("missingValues");
+  missing.hidden = document.getElementById("missingValues").hidden;
+  const reportRows = document.getElementById("printReportRows");
+  reportRows.replaceChildren(...visible.map(item => {
+    const row = financeCells(item);
+    row.insertCell().textContent = item.pago ? "Pago" : "Pendente";
+    return row;
+  }));
+  document.body.dataset.print = "report";
+  window.print();
+});
+
+window.addEventListener("afterprint", () => { delete document.body.dataset.print; });
 filters.addEventListener("change", render);
 retryButton.addEventListener("click", load);
 reloadButton.addEventListener("click", load);
