@@ -8,7 +8,7 @@
 <title>Administração | Corrida da Ironlife</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0a0a0a;color:#f8f8f8;font:16px system-ui,sans-serif}
-main{max-width:980px;margin:auto;padding:clamp(18px,5vw,48px) 16px 55px}
+main{max-width:1250px;margin:auto;padding:clamp(18px,5vw,48px) 16px 55px}
 h1{margin:0 0 24px;font-size:clamp(26px,5vw,40px);line-height:1.05}
 .panel{background:white;color:#171717;padding:clamp(14px,4vw,30px);border-radius:12px;border-top:5px solid #d71920}
 .actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:18px}
@@ -19,7 +19,21 @@ table{width:100%;border-collapse:collapse;text-align:left;overflow-wrap:anywhere
 th,td{vertical-align:middle;padding:11px 8px;border-bottom:1px solid #ddd}
 td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px solid #aaa;border-radius:5px;max-width:100%}
 #status{min-height:1.4em;margin:0 0 14px;color:#4b4b4b}
-[hidden],#printList{display:none}
+[hidden]{display:none!important}
+#printList{display:none}
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.summary div{padding:12px;background:#f6f6f6;border-radius:8px;border-left:3px solid #be131c}
+.summary dt{font-size:.82rem;color:#4b4b4b}
+.summary dd{margin:4px 0 0;font-size:clamp(1.05rem,2vw,1.45rem);font-weight:800}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-bottom:15px}
+.filters label{display:grid;gap:5px;font-size:.83rem;font-weight:700}
+.filters select{width:100%;min-width:0;padding:8px;border:1px solid #aaa;border-radius:6px;background:#fff;color:#171717;font:inherit}
+.table-scroll{overflow-x:auto}
+#dashboard table{min-width:760px}
+#dashboard th:nth-last-child(2),#dashboard td:nth-last-child(2){white-space:nowrap}
+#shirtCounts,#missingValues,#resultCount{font-size:.9rem;margin:8px 0 12px}
+#missingValues{color:#805000}
+@media(max-width:600px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){th,td{padding:9px 4px;font-size:13px}}
 @media print{
  @page{margin:12mm}body{background:#fff;color:#000}main{max-width:none;padding:0}
@@ -34,16 +48,36 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
   <div id="app" class="panel">
     <p id="status" aria-live="polite">Entre com sua conta Google para administrar as inscrições.</p>
     <a id="login" class="button" href="https://script.google.com/macros/s/AKfycbxbtBWZkq-gLYvCBs8D0vGxQULDOoHKpsQ6D0NTgwJi6j2YzGIRHtfScy8stfdvOK8Jhg/exec">Entrar com Google</a>
+    <button id="retry" class="secondary" type="button" hidden>Tentar novamente</button>
     <section id="dashboard" hidden>
+      <div id="filters" class="filters">
+        <label>Cidade <select id="cityFilter" data-field="cidade"></select></label>
+        <label>Categoria <select id="categoryFilter" data-field="categoria"></select></label>
+        <label>Equipe <select id="teamFilter" data-field="equipe"></select></label>
+        <label>Percurso <select id="courseFilter" data-field="percurso"></select></label>
+        <label>Camiseta <select id="shirtFilter" data-field="tamanho"></select></label>
+        <label>Pagamento <select id="paymentFilter"><option value="">Todos</option><option value="true">Pago</option><option value="false">Pendente</option></select></label>
+      </div>
+      <dl class="summary">
+        <div><dt>Total de inscritos</dt><dd id="registered">0</dd></div>
+        <div><dt>Valor das inscrições filtradas</dt><dd id="expected"></dd></div>
+        <div><dt>Recebido</dt><dd id="received"></dd></div>
+        <div><dt>A receber</dt><dd id="outstanding"></dd></div>
+      </dl>
+      <p id="missingValues" hidden></p>
+      <p id="shirtCounts"></p>
+      <p id="resultCount" aria-live="polite"></p>
       <div class="actions">
         <button id="print" type="button">Imprimir lista dos pagos</button>
         <button id="reload" class="secondary" type="button">Atualizar lista</button>
         <button id="logout" class="secondary" type="button">Sair</button>
       </div>
-      <table aria-label="Inscrições confirmadas">
-        <thead><tr><th>Nome</th><th>Cidade</th><th>Camiseta</th><th>Pagamento</th></tr></thead>
-        <tbody id="roster"></tbody>
-      </table>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de inscritos">
+        <table aria-label="Inscrições confirmadas">
+          <thead><tr><th>Nome</th><th>Cidade</th><th>Camiseta</th><th>Categoria</th><th>Equipe</th><th>Percurso</th><th>Valor</th><th>Pagamento</th></tr></thead>
+          <tbody id="roster"></tbody>
+        </table>
+      </div>
     </section>
   </div>
   <section id="printList">
@@ -63,6 +97,11 @@ const roster = document.getElementById("roster");
 const printButton = document.getElementById("print");
 const reloadButton = document.getElementById("reload");
 const status = document.getElementById("status");
+const retryButton = document.getElementById("retry");
+const filters = document.getElementById("filters");
+const fieldFilters = [...filters.querySelectorAll("[data-field]")];
+const paymentFilter = document.getElementById("paymentFilter");
+const currency = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
 const sizes = ["PP","P","M","G","GG","XG","XGG"];
 let rows = [];
 let saving = 0;
@@ -101,6 +140,7 @@ function sair(message) {
   try { sessionStorage.removeItem("ironlife-adm"); } catch {}
   login.hidden = false;
   dashboard.hidden = true;
+  retryButton.hidden = true;
   status.textContent = message;
 }
 
@@ -114,13 +154,69 @@ function cells(item) {
 
 function updateActions() {
   reloadButton.disabled = loading || saving > 0;
+  for (const select of filters.querySelectorAll("select")) select.disabled = loading || saving > 0;
   printButton.disabled = loading || saving > 0 || !rows.some(item => item.pago);
 }
 
+function filterKey(value) {
+  return String(value ?? "").trim().normalize("NFD").replace(/\p{M}/gu,"").toLowerCase() || "__vazio__";
+}
+
+function populateFilters() {
+  for (const select of fieldFilters) {
+    const previous = select.value;
+    const labels = new Map();
+    for (const item of rows) {
+      const label = String(item[select.dataset.field] ?? "").trim();
+      const key = filterKey(label);
+      if (!labels.has(key)) labels.set(key,label || (select.dataset.field === "equipe" ? "Sem equipe" : "Sem informação"));
+    }
+    select.replaceChildren(new Option("Todos", ""));
+    for (const [key,label] of [...labels].sort((a,b) => a[1].localeCompare(b[1],"pt-BR"))) {
+      select.add(new Option(label,key));
+    }
+    if (labels.has(previous)) select.value = previous;
+  }
+}
+
+function filteredRows() {
+  return rows.filter(item => fieldFilters.every(select => !select.value || select.value === filterKey(item[select.dataset.field]))
+    && (!paymentFilter.value || paymentFilter.value === String(item.pago)));
+}
+
+function renderSummary(visible) {
+  let received = 0;
+  let outstanding = 0;
+  let missing = 0;
+  const shirtCounts = new Map();
+  for (const item of visible) {
+    if (!Number.isSafeInteger(item.valorCentavos)) missing++;
+    else if (item.pago) received += item.valorCentavos;
+    else outstanding += item.valorCentavos;
+
+    const size = item.tamanho?.trim().toUpperCase() || "Sem tamanho";
+    shirtCounts.set(size,(shirtCounts.get(size) || 0) + 1);
+  }
+  document.getElementById("registered").textContent = rows.length;
+  document.getElementById("expected").textContent = currency.format((received + outstanding) / 100);
+  document.getElementById("received").textContent = currency.format(received / 100);
+  document.getElementById("outstanding").textContent = currency.format(outstanding / 100);
+  document.getElementById("resultCount").textContent = visible.length + " de " + rows.length + " inscritos no filtro";
+  const missingValues = document.getElementById("missingValues");
+  missingValues.hidden = missing === 0;
+  missingValues.textContent = missing + " inscrição(ões) sem valor registrado, fora da soma.";
+  const shirtOrder = [...sizes,...[...shirtCounts.keys()].filter(size => !sizes.includes(size)).sort()];
+  document.getElementById("shirtCounts").textContent = "Camisetas no filtro: " +
+    (shirtOrder.filter(size => shirtCounts.has(size)).map(size => size + " " + shirtCounts.get(size)).join(" · ") || "nenhuma");
+}
+
 function render() {
+  const visible = filteredRows();
   roster.replaceChildren();
-  for (const item of rows) {
+  for (const item of visible) {
     const row = cells(item);
+    for (const value of [item.categoria,item.equipe,item.percurso]) row.insertCell().textContent = value || "—";
+    row.insertCell().textContent = Number.isSafeInteger(item.valorCentavos) ? currency.format(item.valorCentavos / 100) : "—";
     const select = document.createElement("select");
     select.setAttribute("aria-label", "Pagamento de " + item.nome);
     select.add(new Option("Pendente", "false"));
@@ -138,6 +234,7 @@ function render() {
         if (auth === session) {
           item.pago = pago;
           status.textContent = "Pagamento atualizado.";
+          renderSummary(filteredRows());
         }
       } catch (err) {
         select.value = String(item.pago);
@@ -145,16 +242,20 @@ function render() {
       } finally {
         select.disabled = false;
         saving--;
-        updateActions();
+        if (!saving && paymentFilter.value && auth === session) render();
+        else updateActions();
       }
     });
     roster.append(row);
   }
+  renderSummary(visible);
   updateActions();
 }
 
 async function load() {
   const auth = session;
+  login.hidden = true;
+  retryButton.hidden = true;
   loading = true;
   updateActions();
   status.textContent = "Carregando inscrições...";
@@ -162,12 +263,16 @@ async function load() {
     const data = await api("admin_lista");
     if (auth !== session) return;
     rows = data.inscricoes;
+    populateFilters();
     render();
     login.hidden = true;
     dashboard.hidden = false;
     status.textContent = rows.length ? `${rows.length} inscrições na lista.` : "Nenhuma inscrição confirmada.";
   } catch (err) {
-    if (err.message !== "sessao" && auth === session) status.textContent = "Não foi possível carregar as inscrições. Tente novamente.";
+    if (err.message !== "sessao" && auth === session) {
+      status.textContent = "Não foi possível carregar as inscrições. Tente novamente.";
+      retryButton.hidden = false;
+    }
   } finally {
     loading = false;
     updateActions();
@@ -190,6 +295,8 @@ printButton.addEventListener("click", () => {
   document.getElementById("totals").textContent = ["Total "+paid.length, ...Array.from(totals, ([size,count])=>size+" "+count)].join(" · ");
   window.print();
 });
+filters.addEventListener("change", render);
+retryButton.addEventListener("click", load);
 reloadButton.addEventListener("click", load);
 document.getElementById("logout").addEventListener("click", () => sair("Você saiu da área administrativa."));
 if (session) load();
