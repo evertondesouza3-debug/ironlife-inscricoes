@@ -185,13 +185,47 @@ function filterKey(value) {
   return String(value ?? "").trim().normalize("NFD").replace(/\p{M}/gu,"").toLowerCase() || "__vazio__";
 }
 
+const cityUfs = new Set("AC AL AP AM BA CE DF ES GO MA MT MS PA PB PR PE PI RJ RN RS RO RR SC SE SP TO MG".split(" "));
+let citiesByRow = new Map();
+
+function groupCities(items) {
+  const statesByCity = new Map();
+  const parsed = items.map(item => {
+    const label = String(item.cidade ?? "").trim().replace(/\s+/g," ");
+    const suffix = label.match(/^(.+?)(?:\s*[,/–—-]\s*|\s+|\s*\()([a-z]{2})\)?\.?$/i);
+    const state = suffix?.[2].toUpperCase();
+    const uf = cityUfs.has(state) ? state : "";
+    const city = uf ? suffix[1].trim() : label;
+    const key = filterKey(city);
+    if (!statesByCity.has(key)) statesByCity.set(key,new Set());
+    if (uf) statesByCity.get(key).add(uf);
+    return {item,city,key,uf};
+  });
+  return new Map(parsed.map(({item,city,key,uf}) => {
+    const distinct = statesByCity.get(key).size > 1;
+    const label = city.toLocaleLowerCase("pt-BR").split(" ").map((word,i) =>
+      i && ["de","da","do","das","dos","e"].includes(word) ? word : word.replace(/(^|[-'])\p{L}/gu, char => char.toLocaleUpperCase("pt-BR"))
+    ).join(" ");
+    return [item,{
+      key: distinct ? key + "|" + uf : key,
+      label: distinct ? label + (uf ? " — " + uf : " — UF não informada") : label
+    }];
+  }));
+}
+
+function filterValue(item, field) {
+  if (field === "cidade") return citiesByRow.get(item);
+  const label = String(item[field] ?? "").trim();
+  return {key:filterKey(label),label};
+}
+
 function populateFilters() {
+  citiesByRow = groupCities(rows);
   for (const select of fieldFilters) {
     const previous = select.value;
     const labels = new Map();
     for (const item of rows) {
-      const label = String(item[select.dataset.field] ?? "").trim();
-      const key = filterKey(label);
+      const {label,key} = filterValue(item,select.dataset.field);
       if (!labels.has(key)) labels.set(key,label || (select.dataset.field === "equipe" ? "Sem equipe" : "Sem informação"));
     }
     select.replaceChildren(new Option("Todos", ""));
@@ -203,7 +237,7 @@ function populateFilters() {
 }
 
 function filteredRows() {
-  return rows.filter(item => fieldFilters.every(select => !select.value || select.value === filterKey(item[select.dataset.field]))
+  return rows.filter(item => fieldFilters.every(select => !select.value || select.value === filterValue(item,select.dataset.field).key)
     && (!paymentFilter.value || paymentFilter.value === String(item.pago)));
 }
 
