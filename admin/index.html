@@ -20,7 +20,7 @@ th,td{vertical-align:middle;padding:11px 8px;border-bottom:1px solid #ddd}
 td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px solid #aaa;border-radius:5px;max-width:100%}
 #status{min-height:1.4em;margin:0 0 14px;color:#4b4b4b}
 [hidden]{display:none!important}
-#printList,#printReport{display:none}
+#printList,#printReport,#printCash{display:none}
 .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 18px}
 .summary div{padding:12px;background:#f6f6f6;border-radius:8px;border-left:3px solid #be131c}
 .summary dt{font-size:.82rem;color:#4b4b4b}
@@ -40,7 +40,7 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
  @page financeiro{size:A4 landscape;margin:12mm}
  body{background:#fff;color:#000}main{max-width:none;padding:0}
  #app,h1{display:none}
- body[data-print="shirts"] #printList,body[data-print="report"] #printReport{display:block}
+ body[data-print="shirts"] #printList,body[data-print="report"] #printReport,body[data-print="cash"] #printCash{display:block}
  #printReport{page:financeiro;font-size:10pt}
  #printReport th,#printReport td{padding:6px 5px}
  #printReport th:nth-last-child(2),#printReport td:nth-last-child(2){white-space:nowrap}
@@ -53,6 +53,8 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
 .revenue{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px;margin:0 0 18px}
 .revenue div{border:1px solid #ddd;border-radius:8px;padding:10px}
 .revenue dt{font-weight:800;margin-bottom:4px}.revenue dd{margin:0;font-size:.87rem}
+ .manual-row-actions{white-space:nowrap}
+ .manual-row-actions > * + *{margin-left:6px}
 </style>
 </head>
 <body>
@@ -67,7 +69,25 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
         <button type="button" class="secondary" data-view="inscricoes" aria-pressed="true">Inscrições</button>
         <button type="button" class="secondary" data-view="patrocinio" aria-pressed="false">Patrocinadores</button>
         <button type="button" class="secondary" data-view="cortesia" aria-pressed="false">Cortesias</button>
+        <button type="button" class="secondary" data-view="financeiro" aria-pressed="false">Valor total</button>
       </nav>
+      <section id="cashPanel" hidden>
+        <h2>Valor total recebido</h2>
+        <div class="filters">
+          <label>Origem <select id="cashSource"><option value="">Todas</option><option value="Inscrições comuns">Inscrições comuns</option><option value="Patrocínios">Patrocínios</option><option value="Cortesias">Cortesias</option></select></label>
+          <label>Situação <select id="cashStatus"><option value="">Todas</option><option>Pago</option><option>Parcial</option><option>Pendente</option><option>Isento</option><option>Sem valor</option></select></label>
+        </div>
+        <dl class="summary">
+          <div><dt>Recebido</dt><dd id="cashReceived"></dd></div>
+          <div><dt>Combinado</dt><dd id="cashExpected"></dd></div>
+          <div><dt>A receber</dt><dd id="cashOutstanding"></dd></div>
+        </dl>
+        <p id="cashBreakdown"></p>
+        <div class="actions"><button type="button" id="cashPrint">Imprimir financeiro</button></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Lançamentos financeiros">
+          <table><thead><tr><th>Lançamento</th><th>Origem</th><th>Combinado</th><th>Recebido</th><th>A receber</th><th>Situação</th></tr></thead><tbody id="cashRows"></tbody></table>
+        </div>
+      </section>
       <section id="manualPanel" hidden>
         <h2 id="manualTitle"></h2>
         <p id="manualTotals"></p>
@@ -148,6 +168,12 @@ td select{padding:6px 1px;font:inherit;color:#171717;background:#fff;border:1px 
       <tbody id="printReportRows"></tbody>
     </table>
   </section>
+  <section id="printCash">
+    <h2>Corrida da Ironlife — Financeiro</h2>
+    <p id="printCashSummary"></p>
+    <p id="printCashFilters"></p>
+    <table><thead><tr><th>Lançamento</th><th>Origem</th><th>Combinado</th><th>Recebido</th><th>A receber</th><th>Situação</th></tr></thead><tbody id="printCashRows"></tbody></table>
+  </section>
 </main>
 <script>
 const endpoint = "https://script.google.com/macros/s/AKfycbzNt6T3LdE5yr8mW8qLWCPMrW6q5TYAdj9r7m9PgWMUJBiSXt2Q8Cy04CDtG7QgyyMX/exec";
@@ -197,6 +223,9 @@ function sair(message) {
   rows = [];
   manualRecords = [];
   manualRows.replaceChildren();
+  document.getElementById("cashRows").replaceChildren();
+  document.getElementById("printCashRows").replaceChildren();
+  for (const id of ["printCashSummary","printCashFilters","cashBreakdown","cashReceived","cashExpected","cashOutstanding"]) document.getElementById(id).textContent = "";
   resetManual();
   showView("inscricoes");
   roster.replaceChildren();
@@ -223,6 +252,7 @@ function cells(item) {
 function updateActions() {
   reloadButton.disabled = loading || saving > 0;
   manualSave.disabled = loading || saving > 0;
+  for (const button of manualRows.querySelectorAll("button")) button.disabled = loading || saving > 0;
   document.getElementById("manualReset").disabled = loading || saving > 0;
   for (const button of document.querySelectorAll("[data-view]")) button.disabled = loading || saving > 0;
   for (const select of filters.querySelectorAll("select")) select.disabled = loading || saving > 0;
@@ -383,7 +413,8 @@ async function load() {
     rows = [...data.inscricoes,...manualRecords.filter(item=>item.nome).map(rosterManual)]
       .sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
     renderRevenue();
-    if (view !== "inscricoes") renderManual();
+    if (view === "financeiro") renderCash();
+    else if (view !== "inscricoes") renderManual();
     populateFilters();
     render();
     login.hidden = true;
@@ -556,8 +587,51 @@ function renderManual() {
     button.className = "secondary";
     button.textContent = "Editar";
     button.addEventListener("click",()=>editManual(item));
-    row.insertCell().append(button);
+    const actions = row.insertCell();
+    actions.className = "manual-row-actions";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Apagar";
+    remove.addEventListener("click",()=>removeManual(item));
+    actions.append(button, remove);
+    if (item.pdf && /^[\w-]+$/.test(item.pdf)) {
+      const link = document.createElement("a");
+      link.href = "https://drive.google.com/open?id=" + encodeURIComponent(item.pdf);
+      link.className = "button secondary";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "PDF";
+      actions.append(link);
+    } else if (item.nome) {
+      const generate = document.createElement("button");
+      generate.type = "button";
+      generate.className = "secondary";
+      generate.textContent = "Gerar PDF";
+      generate.addEventListener("click",()=>{editManual(item);manualForm.requestSubmit();});
+      actions.append(generate);
+    }
     manualRows.append(row);
+  }
+}
+
+async function removeManual(item) {
+  if (saving || loading || !session) return;
+  const label = item.tipo === "patrocinio" ? item.grupo : item.nome;
+  if (!window.confirm("Apagar o cadastro de " + label + "? Ele sairá do financeiro e da lista de kits.")) return;
+  const auth = session;
+  saving++;
+  updateActions();
+  try {
+    await api("admin_manual_apagar",{id:item.id,tipo:item.tipo});
+    if (auth !== session) return;
+    if (manualId === item.id) resetManual();
+    await load();
+    if (auth === session && retryButton.hidden) status.textContent = "Cadastro apagado.";
+  } catch(err) {
+    if (err.message !== "sessao" && auth === session) status.textContent = "Não foi possível apagar o cadastro. Tente novamente.";
+  } finally {
+    saving--;
+    updateActions();
   }
 }
 
@@ -566,7 +640,9 @@ function showView(id) {
   const sponsor = view === "patrocinio";
   for (const button of document.querySelectorAll("[data-view]")) button.setAttribute("aria-pressed",String(button.dataset.view===view));
   document.getElementById("inscricoesPanel").hidden = view !== "inscricoes";
-  manualPanel.hidden = view === "inscricoes";
+  document.getElementById("cashPanel").hidden = view !== "financeiro";
+  manualPanel.hidden = view === "inscricoes" || view === "financeiro";
+  if (view === "financeiro") renderCash();
   if (manualPanel.hidden) return;
   document.getElementById("manualTitle").textContent = sponsor ? "Patrocinadores" : "Cortesias";
   document.getElementById("manualGroup").textContent = sponsor ? "Empresa" : "Tipo";
@@ -611,6 +687,64 @@ manualForm.addEventListener("submit",async(event)=>{
     saving--;
     updateActions();
   }
+});
+
+const cashSource = document.getElementById("cashSource");
+const cashStatus = document.getElementById("cashStatus");
+const cashPrint = document.getElementById("cashPrint");
+
+function cashEntries() {
+  const normal = rows.filter(item=>!item.tipo).map(item=>{
+    const valor = Number.isSafeInteger(item.valorCentavos) ? item.valorCentavos : null;
+    return {nome:item.nome,origem:"Inscrições comuns",valor,recebido:item.pago ? valor : 0,
+      situacao:valor === null ? "Sem valor" : item.pago ? "Pago" : "Pendente"};
+  });
+  const manual = manualRecords.map(item=>({
+    nome:item.tipo === "patrocinio" ? item.grupo : item.nome,
+    origem:item.tipo === "patrocinio" ? "Patrocínios" : "Cortesias",
+    valor:item.valor,recebido:item.recebido,situacao:item.valor === 0 ? "Isento" : manualStatus(item)
+  }));
+  return [...normal,...manual].filter(item=>(!cashSource.value || item.origem === cashSource.value)
+    && (!cashStatus.value || item.situacao === cashStatus.value));
+}
+
+function cashRow(item) {
+  const row = document.createElement("tr");
+  const missing = item.valor === null;
+  for (const text of [item.nome,item.origem,missing ? "—" : money(item.valor),
+    missing ? "—" : money(item.recebido),missing ? "—" : money(item.valor-item.recebido),item.situacao]) {
+    row.insertCell().textContent = text;
+  }
+  return row;
+}
+
+function renderCash() {
+  const entries = cashEntries();
+  const total = summarizeManual(entries.filter(item=>item.valor !== null));
+  document.getElementById("cashReceived").textContent = money(total.recebido);
+  document.getElementById("cashExpected").textContent = money(total.valor);
+  document.getElementById("cashOutstanding").textContent = money(total.valor-total.recebido);
+  const breakdown = ["Inscrições comuns","Patrocínios","Cortesias"].map(origem=>
+    origem + ": " + money(summarizeManual(entries.filter(item=>item.origem===origem && item.valor!==null)).recebido));
+  const missing = entries.filter(item=>item.valor===null).length;
+  if (missing) breakdown.push(missing + " sem valor registrado");
+  document.getElementById("cashBreakdown").textContent = breakdown.join(" · ");
+  document.getElementById("cashRows").replaceChildren(...entries.map(cashRow));
+  cashPrint.disabled = !entries.length;
+}
+
+cashSource.addEventListener("change",renderCash);
+cashStatus.addEventListener("change",renderCash);
+cashPrint.addEventListener("click",()=>{
+  if (!session) return;
+  const text = id=>document.getElementById(id).textContent;
+  document.getElementById("printCashSummary").textContent = "Recebido " + text("cashReceived") +
+    " · Combinado " + text("cashExpected") + " · A receber " + text("cashOutstanding") + " | " + text("cashBreakdown");
+  document.getElementById("printCashFilters").textContent = "Origem: " + cashSource.selectedOptions[0].text +
+    " · Situação: " + cashStatus.selectedOptions[0].text;
+  document.getElementById("printCashRows").replaceChildren(...cashEntries().map(cashRow));
+  document.body.dataset.print = "cash";
+  window.print();
 });
 
 if (session) load();
